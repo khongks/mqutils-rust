@@ -296,6 +296,29 @@ cargo run --example snapshot [-- dir]   # renders the window offscreen to BMP im
 | `tools/macos_app.sh`, `tools/make_icon.py` | Build the macOS app and disk image; draw the icon |
 | `build.rs` | Adds the MQ client library folder to the binary's run-time search path |
 
+## Next features
+
+Planned, in the order they are likely to come:
+
+- **Publish/subscribe**, as rfhutil's PS tab:
+  - First, publish the current message to a topic string or topic object (optionally retained),
+    and subscribe to a topic string (wildcards included) with a managed, non-durable
+    subscription. Publications are got one at a time into the editor, with their topic.
+  - Then durable subscriptions (named, resumed and removed), publications delivered to a named
+    queue, asking for the retained publication (MQSUBRQ), selectors, and options such as not
+    receiving your own publications.
+- **COBOL copybook view**: a Data view that lays the body out by a COBOL copybook, as rfhutil's
+  COBOL format does: PIC X and 9, signed and zoned decimal, binary (COMP, COMP-4, COMP-5),
+  packed decimal (COMP-3), OCCURS (with DEPENDING ON), REDEFINES and FILLER, with host or PC
+  integers and EBCDIC or ASCII text. Read-only. Hexadecimal floating point (COMP-1, COMP-2) and
+  SYNC alignment may come later.
+- **Windows build and CI**: build against the Windows MQ client, a GitHub Actions workflow that
+  runs the unit tests, and a Windows package alongside the macOS app.
+
+Smaller items that may come with them: a collapsible tree for the XML and JSON views, Format and
+Compact buttons that rewrite an XML or JSON body, and signing and notarizing the macOS app with
+a Developer ID.
+
 ## License
 
 mqutil is licensed under the [Apache License, Version 2.0](LICENSE.md).
