@@ -10,6 +10,7 @@ pub mod ebcdic;
 mod ebcdic_tables;
 pub mod editor;
 pub mod fixed;
+pub mod formats;
 pub mod get_options;
 pub mod header_edit;
 pub mod headers;
