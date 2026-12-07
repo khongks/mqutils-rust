@@ -1,0 +1,14 @@
+[package]
+name = "mqutil"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+
+[dependencies]
+cpui = "0.1.4"
+dirs = "7.0.0"
+libmqm-default = { version = "0.11", default-features = false }
+libmqm-sys = { version = "0.11", default-features = false, features = ["link", "pcf"] }
+mqi = "0.4.1"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
