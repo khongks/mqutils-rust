@@ -274,6 +274,11 @@ impl MqUtil {
                     )
                 })
                 .unwrap_or(1),
+            "xml" | "parsed" => self
+                .messages
+                .iter()
+                .position(|m| m.data.starts_with(b"<"))
+                .unwrap_or(1),
             _ => 1,
         };
         if let Some(m) = self.messages.get(pick) {
@@ -295,8 +300,25 @@ impl MqUtil {
                 Page::Data
             }
             "props" => Page::Properties,
+            "xml" | "parsed" | "json" | "fix" | "not-xml" => {
+                self.editor.view = match page {
+                    "xml" | "not-xml" => crate::editor::DataView::Xml,
+                    "parsed" => crate::editor::DataView::Parsed,
+                    "json" => crate::editor::DataView::Json,
+                    _ => crate::editor::DataView::Fix,
+                };
+                Page::Data
+            }
             _ => Page::Browse,
         };
+        if page == "fix" {
+            let body = "35=D\u{1}34=12\u{1}49=BUYSIDE\u{1}56=SELLSIDE\u{1}52=20261208-09:30:01.150\u{1}\
+                        11=ORD-42\u{1}55=IBM\u{1}54=1\u{1}38=100\u{1}40=2\u{1}44=231.50\u{1}59=0\u{1}";
+            let head = format!("8=FIX.4.4\u{1}9={}\u{1}", body.len());
+            let sum = (head.clone() + body).bytes().map(u32::from).sum::<u32>() % 256;
+            let data = format!("{head}{body}10={sum:03}\u{1}").into_bytes();
+            self.editor.set_data(data, "FIX order".into());
+        }
         if page == "transfer" {
             self.ops.show_sample("DEV.QUEUE.1", "DEV.QUEUE.2");
             self.open_op_next = true;

@@ -24,7 +24,7 @@ This is the MVP. It does the following:
   expiry, feedback, MsgId (or a new one on put), CorrelId, reply-to queue and queue manager, report
   options, and the context fields. "On put" chooses default, set identity or set all context (the
   last two need `+setid` or `+setall` authority).
-- **Data**: a text view and a hex view (offset, hex, characters) that handles messages up to
+- **Data**: a text view, a hex view, and read-only formatted views (offset, hex, characters) that handles messages up to
   MQ's 100 MB. Both read the body in its CCSID, from the MQMD or the last header: UTF-8 (1208),
   UTF-16 (1200) and UCS-2 (13488) in the encoding's byte order, Latin-1 (819), Latin-9 (923),
   Windows 1252 and 5348, PC 437, 850 and 858, the EBCDIC pages listed under Headers, and these
@@ -46,6 +46,19 @@ This is the MVP. It does the following:
   in that CCSID, and a character it does not have is reported, not written. Changing the CCSID in
   the MQMD or a header reads the same bytes again; **Convert to** rewrites the bytes in another
   CCSID and relabels the body. The browse list previews bodies in their CCSID too.
+
+  The formatted views are rfhutil's Data Format choices. Each reads the body as text in its
+  CCSID and shows it without changing the data (Copy copies it); data not in that format gets a
+  message saying where it fails (line and column):
+  - **XML**: indented, an element holding only text on one line; comments, processing
+    instructions, CDATA and the DOCTYPE kept.
+  - **Parsed**: the XML as ESQL-like paths, one value a line: `order.item='Widget'`, attributes
+    as `order.item.(XML.attr)sku='A1'`, `=''` for an empty element.
+  - **JSON**: indented two spaces a level, keys in their order and numbers and strings as
+    written.
+  - **FIX**: one `tag=value` field a line with the tag's name (and the message type's), fields
+    split at SOH (0x01) or, as in logs, `|`. A wrong BodyLength (9) or CheckSum (10) is pointed
+    out.
 
   EBCDIC has two line ends, NL (0x15) and LF (0x25). The text view shows NL as a line break, as
   MQ converts it. Text with only NL line ends stays editable and a line break is written back as
@@ -271,6 +284,7 @@ cargo run --example snapshot [-- dir]   # renders the window offscreen to BMP im
 | `src/rfh2_forms.rs` | The mcd, jms and psc folder forms: their fields, order and checks. Pure code, unit tested |
 | `src/pcf.rs` | PCF Inquire Queue command and responses for the queue list. Pure code, unit tested |
 | `src/get_options.rs` | The get options card: match fields, group and segment options |
+| `src/formats.rs` | The XML, parsed XML, JSON and FIX views. Pure code, unit tested |
 | `src/dump.rs` | Queue files in `dmpmqmsg`'s format: write and read. Pure code, unit tested |
 | `src/queue_ops.rs` | The dialogs to copy, move, save, load and empty a queue |
 | `src/props.rs` | Message properties as typed text, and how get returns them |

@@ -6,7 +6,7 @@ use std::path::Path;
 use cpui::{FileDialog, Ui};
 
 use crate::codepage::{self, Coding};
-use crate::data::{MAX_FILE, hex_line, hex_rows, text_view};
+use crate::data::{MAX_FILE, MAX_TEXT_EDIT, hex_line, hex_rows, text_view};
 use crate::header_edit::{HeaderAction, HeaderEdit};
 use crate::headers::{Next, build_chain, parse_chain, sniff};
 use crate::model::{MessageInfo, PutRequest, hex, size_text};
@@ -27,6 +27,11 @@ const SAVE_DIALOG: &str = "save-data";
 pub enum DataView {
     Text,
     Hex,
+    /// Read-only formatted views, as rfhutil's Data Format choices.
+    Xml,
+    Parsed,
+    Json,
+    Fix,
 }
 
 #[derive(Clone)]
@@ -47,6 +52,9 @@ pub struct Editor {
     text_coding: (i32, i32),
     /// The body's coding, for the characters in the hex dump; `None` shows ASCII.
     hex_coding: Option<Coding>,
+    /// The formatted view last shown and its text (or why the body is not in that format);
+    /// cleared when the text changes.
+    formatted: Option<(DataView, Result<String, String>)>,
     /// Why the last text edit could not be written in the body's CCSID.
     text_error: Option<String>,
     /// The CCSID picked for converting the body.
@@ -80,6 +88,7 @@ impl Default for Editor {
             text_editable: true,
             text_note: None,
             text_nl: false,
+            formatted: None,
             text_coding: (CCSID_UTF8, crate::mqmd::MQENC_NATIVE),
             hex_coding: None,
             text_error: None,
@@ -277,6 +286,7 @@ impl Editor {
         self.text_editable = v.editable;
         self.text_note = v.note;
         self.text_nl = v.nl;
+        self.formatted = None;
         self.text_coding = (ccsid, encoding);
         self.hex_coding = Coding::for_ccsid(ccsid, encoding)
             .filter(|c| matches!(c, Coding::Single(_) | Coding::Multi(_)));
@@ -305,6 +315,7 @@ impl Editor {
         };
         match encoded {
             Ok(bytes) => {
+                self.formatted = None;
                 self.data = bytes;
                 self.length = self.data.len();
                 self.text_error = None;
@@ -491,7 +502,14 @@ impl Editor {
         ui.row().w_fill().gap(8).items_center().children(|ui| {
             ui.tabs(
                 &mut self.view,
-                &[(DataView::Text, "Text"), (DataView::Hex, "Hex")],
+                &[
+                    (DataView::Text, "Text"),
+                    (DataView::Hex, "Hex"),
+                    (DataView::Xml, "XML"),
+                    (DataView::Parsed, "Parsed"),
+                    (DataView::Json, "JSON"),
+                    (DataView::Fix, "FIX"),
+                ],
             );
             if ui.button("Load file…").outline().small().clicked() {
                 self.ask_load(ui);
@@ -600,8 +618,60 @@ impl Editor {
                         });
                 }
             }
+            view => self.formatted_view(ui, view),
         }
         message
+    }
+
+    /// A formatted, read-only view of the body: XML, parsed XML, JSON or FIX.
+    fn formatted_view(&mut self, ui: &mut Ui<'_>, view: DataView) {
+        type Format = fn(&str) -> Result<String, String>;
+        let (name, format): (&str, Format) = match view {
+            DataView::Xml => ("XML", crate::formats::xml),
+            DataView::Parsed => ("parsed XML", crate::formats::parsed),
+            DataView::Json => ("JSON", crate::formats::json),
+            DataView::Fix => ("FIX", crate::formats::fix),
+            DataView::Text | DataView::Hex => return,
+        };
+        if self.formatted.as_ref().map(|(v, _)| *v) != Some(view) {
+            self.formatted = Some((view, format(&self.text)));
+        }
+        if self.data.is_empty() {
+            ui.empty("No data")
+                .description("Type in the text view or load a file.");
+            return;
+        }
+        if self.data.len() > MAX_TEXT_EDIT {
+            ui.alert(format_args!(
+                "Over 1 MB: only the first 1 MB is shown as {name}, so it may end early."
+            ));
+        }
+        let Some((_, result)) = &mut self.formatted else {
+            return;
+        };
+        match result {
+            Ok(text) => {
+                let mut copy = false;
+                ui.row().w_fill().gap(8).items_center().children(|ui| {
+                    ui.text(format_args!(
+                        "The data as {name}, read-only. Edit it in the Text view."
+                    ))
+                    .text_sm()
+                    .muted();
+                    ui.spacer();
+                    copy = ui.button("Copy").outline().small().clicked();
+                });
+                if copy {
+                    ui.copy_text(text.as_str());
+                    ui.toast(format_args!("Copied the {name} view"));
+                }
+                ui.textarea(text).multiline(22).w_fill().read_only();
+            }
+            Err(e) => {
+                ui.alert(e.as_str())
+                    .title(format_args!("Cannot show the data as {name}"));
+            }
+        }
     }
 
     /// The Headers tab. Returns a status message and, for a re-route, the queue to put to.
